@@ -1,0 +1,35 @@
+# Dependencies, build output and caches
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# Secrets and local configuration
+.env
+.env.*
+.import-approved-projects.json
+!.env.example
+*.pem
+*.key
+
+# Local data, exports and Supabase state
+/data/
+/datasets/
+/exports/
+/supabase/.branches/
+/supabase/.temp/
+/supabase/seed/*.csv
+
+# System and logs
+.DS_Store
+*.log
+npm-debug.log*
+__pycache__/
+*.pyc
+/reports/
