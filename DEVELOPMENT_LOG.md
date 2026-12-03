@@ -1,5 +1,13 @@
 # Development log
 
+## 2026-12-03 — CSV import Phase 1A review corrections
+
+Specified the administrator importer's exact shared transaction advisory lock and lock ordering, rejected all-header imports with `EMPTY_IMPORT`, and strengthened the test-only oracle, fixtures and independent schema tests. Contract-level lock assertions do not establish database concurrency behavior; that remains for disposable PostgreSQL integration testing when the browser promotion exists. No migration, application import functionality or hosted changes were introduced.
+
+## 2026-12-03 — CSV import Phase 1A contract
+
+Recorded the approved narrowly scoped initial-ingestion exception to ADR-011, limits, lifecycle, authorization and source-byte retention policy. Defined the versioned three-file contract and synthetic valid/invalid fixtures with contract-reference tests. This phase does not implement a production CSV parser, upload, database migration, promotion or cleanup; the existing administrator importer and hosted Supabase remain unchanged.
+
 ## 2026-12-03 — Registration and authorization hardening
 
 Moved registration navigation to signed-out users, made attempted signup outcomes generic without persisting signup sessions, added a browser-bound, fixed-redirect token-hash confirmation path and documented isolated Supabase email setup. Expanded the disposable PostgreSQL tests for anonymous access, cross-workspace mutation denial, function ownership, `SECURITY DEFINER`, search paths and ACLs; the sandbox could not start PostgreSQL because shared memory was denied, so the expanded suite requires a normal-Terminal rerun. Existing prior PostgreSQL 16.15 evidence remains valid for the previous suite only. CSV upload remains a documented design, not an implementation. No hosted connections or data changes were made.

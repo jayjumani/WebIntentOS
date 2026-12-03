@@ -1,0 +1,3 @@
+customer_id,name,email,city,state,segment,created_at
+c-1,"Avery, Sample",avery@example.invalid,,Test State,,2026-11-01
+c-2,Second Synthetic,,,,,

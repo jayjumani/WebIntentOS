@@ -1,0 +1,66 @@
+{
+  "version": "1.0.0",
+  "encoding": "utf-8",
+  "minimumTotalDataRows": 1,
+  "emptyImportError": "EMPTY_IMPORT",
+  "limits": {
+    "fileBytes": 5242880,
+    "combinedBytes": 15728640,
+    "rowsPerFile": 10000,
+    "chunkBytes": 262144,
+    "previewRowsPerFile": 20,
+    "reportedErrors": 100
+  },
+  "decimalPattern": "^[0-9]+(?:\\.[0-9]+)?$",
+  "files": {
+    "customers.csv": {
+      "primaryKey": "customer_id",
+      "columns": {
+        "customer_id": { "type": "text", "required": true },
+        "name": { "type": "text", "required": true },
+        "email": { "type": "text", "required": false },
+        "city": { "type": "text", "required": false },
+        "state": { "type": "text", "required": false },
+        "segment": { "type": "text", "required": false },
+        "created_at": { "type": "date", "required": false }
+      }
+    },
+    "orders.csv": {
+      "primaryKey": "order_id",
+      "columns": {
+        "order_id": { "type": "text", "required": true },
+        "customer_id": { "type": "text", "required": true },
+        "order_date": { "type": "date", "required": true },
+        "status": {
+          "type": "text",
+          "required": true,
+          "allowed": ["cancelled", "delivered", "processing", "returned", "shipped"]
+        },
+        "total_amount": { "type": "decimal", "required": true },
+        "currency": { "type": "text", "required": true },
+        "channel": { "type": "text", "required": false },
+        "subtotal": { "type": "decimal", "required": false },
+        "discount_amount": { "type": "decimal", "required": false },
+        "shipping_fee": { "type": "decimal", "required": false },
+        "tax_amount": { "type": "decimal", "required": false }
+      },
+      "references": [{ "column": "customer_id", "file": "customers.csv", "target": "customer_id" }]
+    },
+    "payments.csv": {
+      "primaryKey": "payment_id",
+      "columns": {
+        "payment_id": { "type": "text", "required": true },
+        "order_id": { "type": "text", "required": true },
+        "status": {
+          "type": "text",
+          "required": true,
+          "allowed": ["captured", "failed", "pending", "refunded"]
+        },
+        "amount": { "type": "decimal", "required": true },
+        "method": { "type": "text", "required": false },
+        "paid_at": { "type": "date", "required": false }
+      },
+      "references": [{ "column": "order_id", "file": "orders.csv", "target": "order_id" }]
+    }
+  }
+}

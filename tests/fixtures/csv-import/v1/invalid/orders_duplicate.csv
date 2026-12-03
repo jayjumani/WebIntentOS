@@ -1,0 +1,3 @@
+order_id,customer_id,order_date,status,total_amount,currency
+o-1,c-1,2026-11-30,processing,10.00,INR
+o-1,c-1,2026-11-30,shipped,10.00,INR
