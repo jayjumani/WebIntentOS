@@ -253,3 +253,92 @@ Before choosing, run the same held-out synthetic corpus across current eligible 
 - **Alternatives:** Simulate ingestion and leave the read workflow without user data; allow browser/database writes or arbitrary generated SQL; reuse the administrator CLI as a public endpoint; allow replacement or broad business mutations under the exception.
 - **Reasons:** An explicit, bounded initial ingest enables the approved multi-business journey while preserving workspace isolation, accountable confirmation and transactional integrity.
 - **Consequences:** This is not an exception for dataset replacement, versioning or unrelated sensitive business mutations; ADR-011's simulation requirements continue to apply to those operations. Implementation needs a new migration, fixed server handlers, permission and audit tests, cleanup and an isolated Supabase rehearsal. Storage/runtime limits, `paid_at` semantics, payment currency, import-metadata retention and cleanup scheduling remain unresolved. The administrator importer remains separate and unchanged. See [CSV contract](CSV_UPLOAD_SPEC.md).
+
+## ADR-030 — Flat commerce initial ingestion
+
+- **Status:** User-directed local implementation; the owner reports disposable PostgreSQL 17.12 regression tests passed. Hosted Supabase verification remains pending.
+- **Context:** The user requested a first business-facing upload using a single flat order-item CSV, beyond the three-file projection covered by ADR-029.
+- **Decision:** Extend the initial-ingestion exception only to a confirmed flat-commerce dataset in an empty workspace. Require a server-derived actor and workspace, administrator and explicit data permissions, bounded validated preview, explicit dataset currency, the shared import lock, and one transaction for rows, metadata, history and audit. Store order items separately from orders and payments; do not infer their statuses or generate SQL from CSV headers. ADR-029 and CSV v1 remain unchanged for the three-file path, and other sensitive mutations remain simulated.
+- **Alternatives:** Force the three-file dataset onto order-item records, invent missing payment/status fields, expose the administrator importer, or implement general-purpose dynamic schema inference.
+- **Reasons:** A fixed order-item table supports real uploaded data while preserving the existing business projections and permission boundaries.
+- **Consequences:** Migration 005 and isolated platform testing are required. Flat commerce data is not currently available to the pending-payment action. Expired preview cleanup runs when another preview is created for that workspace; unattended cleanup scheduling remains outstanding. This does not establish product, region or revenue semantics beyond the documented fields and user-provided currency.
+
+## ADR-031 — Server-side commerce intent planning
+
+- **Status:** Implemented locally; live provider and hosted integration unverified.
+- **Context:** Commerce analysis needs multi-objective language interpretation without allowing a model to access data or execute arbitrary instructions.
+- **Decision:** Use a server-only provider interface with an optional OpenAI Responses structured-output adapter. Validate the provider proposal against the four existing operations and analytics parameter schemas; resolve relative calendar-month ranges using the configured business clock. Return the plan for user review without executing or persisting it.
+- **Alternatives:** Deterministic keyword matching alone would not provide the requested AI interpretation; model-generated SQL or direct model tool execution would bypass registered-action and authorization boundaries.
+- **Reasons:** This reuses existing authorization and analytics contracts, limits the provider to planning, and requires no new dependency.
+- **Consequences:** `OPENAI_API_KEY` and `OPENAI_MODEL` must be configured server-side, and questions are transmitted to the provider. Schema validation does not prove the model understood a question, so review and evaluation remain necessary. Provider availability, cost, retention terms, and live behavior must be assessed before real use. Separate explicitly approved workflow execution is now implemented locally under ADR-032.
+
+## ADR-032 — Explicit approval for commerce workflows
+
+- **Status:** Implemented locally; the owner reports the synthetic PostgreSQL 17.12 regression suite passed, including duplicate approvals. Real-provider and hosted verification remain required.
+- **Context:** A reviewed multi-action plan needs explicit approval, idempotent execution, audit and authorized history without changing the existing pending-payment workflow or reimplementing analytics calculations.
+- **Decision:** Bind each reviewed plan to its actor and workspace using a short-lived signed approval token. An explicit approval invokes a fixed server-only transaction that revalidates current database authorization, calls the four existing analytics operations, and stores plan and results on the existing workflow row. A unique approval nonce makes retries idempotent. A failed operation rolls back the whole result set and records failure when failure auditing succeeds; audit is required before success. History provides actor results and redacted workspace-admin metadata.
+- **Alternatives:** Trust a client-supplied plan (rejected); execute model-generated SQL (rejected); build a second analytics engine or new workflow store (rejected for duplication); run operations independently (rejected because partial persistence and retries are harder to reconcile).
+- **Reasons:** Reuses the verified calculation functions, workflow retention and authorization patterns while binding approval to exactly what was reviewed.
+- **Consequences:** The signed token is not encrypted. Execution currently runs synchronously in one bounded transaction and a timeout requires history reconciliation. Migration 007 passed the owner-reported local synthetic regression; hosted behavior must be verified before deployment. ADR-031's planning boundary remains: interpretation alone does not execute a plan.
+
+## ADR-033 — Actor-bound commerce recovery reference
+
+- **Status:** User-directed local implementation; synthetic PostgreSQL 17.12 tests passed as reported by the owner. Hosted and real-network behavior remain unverified.
+- **Context:** A lost approval response followed by a browser refresh removes the signed token. Similar questions in history cannot uniquely identify the attempt, and an uncommitted transaction is not visible to a normal lookup.
+- **Decision:** Expose the existing random approval nonce as an opaque recovery ID, retain only that ID in session storage after submission, and use an audited service-only lookup of its existing actor/workspace-scoped key hash. Recheck the authenticated session, workspace and current analytics permissions. Return `unknown` for an invisible row; never execute or retry from reconciliation.
+- **Alternatives:** Guess from timestamps and question text; persist the unencrypted signed approval in browser storage; automatically create a replacement execution; add a new durable queue.
+- **Reasons:** Reusing the existing key and workflow table supports exact lookup without exposing a bearer credential, guessing, duplicating calculations or introducing a worker.
+- **Consequences:** Migration 008 is required. Closing a tab or unavailable session storage can lose the recovery ID; history remains a less precise fallback. An unknown response may represent a transaction still running or one that rolled back, so it cannot safely be labeled a failure. A full transaction or audit failure may leave no row to recover. Isolated Supabase and network-failure testing remain necessary.
+
+## ADR-034 — General-purpose CSV datasets alongside commerce data
+
+- **Status:** User-directed local implementation; owner reports local migration, synthetic database tests and real browser upload succeeded. Hosted integration remains unverified.
+- **Context:** Business users need to preview and retain CSV datasets without commerce-specific columns, while the existing analytics and single active commerce dataset must remain unchanged.
+- **Decision:** Use separate workspace-scoped generic datasets and ordered row arrays; infer types as metadata and preserve field values. Stage previews and use server-only, authorization-rechecking RPCs for transactional confirmation. Limit reads using workspace permissions and RLS.
+- **Alternatives:** Replace commerce tables or infer and execute dynamic SQL; both would disturb existing contracts or increase security risk.
+- **Reasons:** The additive approach retains the working commerce path and avoids dynamic SQL or lossy numeric conversion.
+- **Consequences:** Generic uploads are not automatically compatible with registered commerce analytics. The owner reports migration 009 applied and local database isolation tests passed; hosted behavior remains unverified. Expired staging cleanup currently runs on the next upload; dataset selection currently lists the most recent 50.
+
+## ADR-035 — Dataset-aware overview (partial implementation)
+
+- **Status:** User-directed local implementation; generic upload, profiling and chart rendering reported verified in the isolated local environment. Real-data switching and generic AI workflows remain unverified or unimplemented.
+- **Context:** Generic and commerce datasets were selected and analysed independently; the 20-row generic preview cannot be used as the complete dataset for calculations.
+- **Decision:** Persist the selected dataset ID in browser storage, synchronize it across components and tabs, and request a fixed, workspace-authorized PostgreSQL profile of the selected generic dataset. Keep existing commerce analytics and hide commerce-only query controls for a generic selection. Numeric profile calculations use PostgreSQL numeric and do not execute model-generated SQL.
+- **Alternatives:** Calculate totals from the 20-row preview (incorrect); replace commerce analytics (unnecessary); allow arbitrary model-generated SQL (unsafe).
+- **Reasons:** This prevents old commerce figures from being presented as generic results and computes profiles over stored rows while retaining the existing commerce path.
+- **Consequences:** The owner reports migrations 009 and 010 applied in the isolated local database and the disposable database suite passed. The selector lists at most 50 recent generic datasets. Generic AI interpretation, approved execution and execution history remain unimplemented. Group and chart behavior is recorded in ADR-036. Local storage is only a selection hint, never authorization.
+
+## ADR-036 — Explicit grouped totals for generic datasets
+
+- **Status:** User-directed local implementation; owner-reported PostgreSQL, local RPC and chart rendering verification passed. Real-data dataset switching remains unverified.
+- **Context:** Generic profiles contain category frequencies, but those frequencies do not calculate totals such as sales by region.
+- **Decision:** Add fixed, workspace-authorized RPCs for category totals and bounded numeric pairs. Choose suitable default columns and allow the user to change them. Render category-frequency donuts, grouped-total bars and numeric scatter plots, and retain exact values in tables. Preserve sums as PostgreSQL numeric, exclude and report missing fields, bound returned data, audit access, and reject unsupported numeric input. Existing migration 010 is unchanged.
+- **Alternatives:** Infer column meaning from names, aggregate only the 20-row preview, or generate SQL dynamically.
+- **Reasons:** Explicit column selection avoids inventing business semantics and computes over persisted rows without dynamic SQL.
+- **Consequences:** The owner reports migration 011 applied to the isolated local database and verified by the disposable PostgreSQL suite and real local API calls. Results are bounded to 100 groups and the first 200 numeric pairs; the UI reports truncation. Generic AI queries remain unimplemented.
+
+## ADR-037 — Dataset-aware generic analyst groundwork
+
+- **Status:** User-directed local implementation, internal primitives only; end-to-end execution and persistence remain unimplemented.
+- **Context:** Commerce planning only understands four commerce operations, and generic CSV columns require validation against each authorized dataset. Existing workflow records do not bind generic datasets, and the generic database functions run in separate transactions.
+- **Decision:** Reuse the existing Responses API transport for a bounded schema-only generic plan. Validate model output against server-supplied metadata and use the existing fixed generic profile and grouped-total functions for supported calculations. Bind internal approval tokens to the actor, workspace, dataset and plan. Preserve exact numeric strings and fail closed on mismatches. Do not expose the internal executor as an approved workflow until dataset binding, permission locking and persisted execution history are implemented together.
+- **Alternatives:** Generate SQL from model output, load full CSVs into application memory, or expose unpersisted calculations as complete workflows.
+- **Reasons for selection:** Fixed operations and authoritative metadata constrain model output without inventing numbers, sending CSV rows to the provider, or duplicating the existing database calculations.
+- **Consequences:** Initial supported generic operations are limited. Follow-ups, comparisons, larger datasets and real provider/browser/database verification require further work. Existing commerce and generic data are preserved; no migration or hosted database change was made for this stage.
+
+## ADR-038 — Isolated version 2 analytics contracts
+
+- **Status:** Implemented locally for contract validation only; execution and database integration not implemented.
+- **Context:** Filtering, expressions, conditional aggregation, ranking and percentage dependencies cannot be represented by the existing version 1 approved actions. Existing history and commerce behavior must remain compatible.
+- **Decision:** Define a separate, versioned, bounded plan and result grammar with exact decimal strings, explicit semantics and backward-only step references. Bind the full version 2 plan to a separate actor/workspace/dataset approval signature. Leave all existing endpoints and version 1 contracts unchanged until a reviewed executor exists.
+- **Alternatives:** Loosen the existing version 1 action shapes or calculate omitted operations after approval; expose model-generated SQL; replace the current history format.
+- **Reasons:** Explicit versioning preserves old execution history, lets validators reject unapproved operations and does not expose arbitrary database access.
+- **Consequences:** This contract alone cannot execute queries or validate the correctness of database aggregate values. Database-side validation, versioned history integration, migration/tooling changes and isolated execution tests remain required. See [version 2 contract](GENERIC_ANALYTICS_V2_CONTRACT.md).
+
+## ADR-039 — Bounded server-side v2 calculations with snapshot verification
+
+- **Status:** User-directed implementation behind default-off gates; database, real provider and browser verification pending.
+- **Context:** The requested existing deterministic v2 calculator runs in the application process; the v1 SQL workflow cannot execute its plan or persist its results. ADR-037 rejected loading full datasets into application memory for the original v1 workflow.
+- **Decision:** For advanced v2 only, a service-only RPC rechecks actor, workspace and dataset authorization and returns a snapshot capped at 10,000 rows and 8 MiB. The server verifies the signed plan and metadata, computes from the snapshot, and calls a separate service-only commit RPC. The commit locks authorization and dataset rows, rechecks a SHA-256 snapshot fingerprint, then writes the versioned result and audit atomically. A short table-level share lock prevents concurrent row changes during each snapshot check. This is not one transaction spanning server computation: the trusted application process computes between two database transactions. Rows are not sent to the model or browser by this workflow.
+- **Alternatives:** Reimplement the calculator in PostgreSQL, or persist browser-submitted results. The former duplicates a substantial validated engine; the latter would trust unverified client calculations.
+- **Consequences:** This narrowly supersedes ADR-037's full-dataset-in-memory restriction for bounded v2 snapshots only. It adds server memory use, a temporary global row-table write lock and reliance on the private application service credential and calculator. Dataset changes or authorization revocation between requests must fail the commit. Migration 014 depends on 013, neither is verified on the current local stack, and the path must remain disabled until transactional, concurrency and real end-to-end tests pass.

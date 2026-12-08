@@ -84,7 +84,17 @@ export async function actorContext(execute = false) {
 export type Context = Awaited<ReturnType<typeof actorContext>>;
 export async function callRpc(
   context: Context,
-  name: 'wi_begin' | 'wi_start' | 'wi_execute' | 'wi_detail' | 'wi_history',
+  name:
+    | 'wi_begin'
+    | 'wi_start'
+    | 'wi_execute'
+    | 'wi_detail'
+    | 'wi_history'
+    | 'wi_commerce_history'
+    | 'wi_commerce_detail'
+    | 'wi_commerce_reconcile'
+    | 'wi_generic_workflow_detail'
+    | 'wi_generic_workflow_detail_v2',
   params: Record<string, unknown>,
 ) {
   const { data, error } = await context.service

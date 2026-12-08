@@ -1,5 +1,79 @@
 import { expect, test } from '@playwright/test';
 
+test('shows workspace analytics returned by the existing APIs', async ({ page }) => {
+  await page.route('**/api/executions?*', (route) =>
+    route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await page.route('**/api/dataset', (route) =>
+    route.fulfill({ json: { dataset: { id: 'example', name: 'Commerce sales' } } }),
+  );
+  await page.route('**/api/analytics', (route) => {
+    const input = route.request().postDataJSON();
+    const base = { currency: 'USD', startDate: null, endDate: null };
+    const responses: Record<string, unknown> = {
+      revenue_summary: {
+        ...base,
+        operation: 'revenue_summary',
+        grouping: null,
+        result: {
+          totalRevenue: '31.50',
+          orderCount: 2,
+          unitsSold: '3',
+          averageOrderValue: '15.75',
+        },
+      },
+      revenue_trends: {
+        ...base,
+        operation: 'revenue_trends',
+        grouping: 'month',
+        result: {
+          rows: [{ period: '2026-11-01', revenue: '31.50', orderCount: 2 }],
+          truncated: false,
+        },
+      },
+      top_products: {
+        ...base,
+        operation: 'top_products',
+        grouping: null,
+        result: {
+          rows: [{ productName: 'Example product', unitsSold: '3', revenue: '31.50', rank: 1 }],
+        },
+      },
+      revenue_by_region: {
+        ...base,
+        operation: 'revenue_by_region',
+        grouping: null,
+        result: {
+          rows: [{ region: 'North', revenue: '31.50', orderCount: 2, revenuePercentage: '100' }],
+          truncated: false,
+        },
+      },
+    };
+    return route.fulfill({ json: responses[input.operation] });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Business overview' })).toBeVisible();
+  await expect(page.getByText('Commerce dataset: Commerce sales')).toBeVisible();
+  await expect(page.getByText(/general-purpose datasets are not included/)).toBeVisible();
+  await expect(page.getByText('USD 31.5').first()).toBeVisible();
+  await expect(page.getByText('Example product')).toBeVisible();
+  await expect(page.getByText('North', { exact: true })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Monthly revenue/ })).toBeVisible();
+});
+
+test('offers import when the workspace has no dataset', async ({ page }) => {
+  await page.route('**/api/executions?*', (route) =>
+    route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await page.route('**/api/dataset', (route) => route.fulfill({ json: { dataset: null } }));
+  await page.goto('/');
+  await expect(page.getByText('Your business overview starts here')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Import your data' })).toHaveAttribute(
+    'href',
+    '/dataset',
+  );
+});
+
 test('shows the dashboard and handles suggested objectives and safe errors', async ({ page }) => {
   await page.route('**/api/executions?*', (route) =>
     route.fulfill({ json: { items: [], nextCursor: null } }),
@@ -50,14 +124,24 @@ test('provides an honest sign-in screen', async ({ page }) => {
   await expect(page.getByLabel('Confirm password')).toBeVisible();
 });
 
-test('rejects cross-origin and invalid API requests before execution', async ({ request }) => {
+test('rejects cross-origin and invalid API requests before execution', async ({
+  request,
+  baseURL,
+}) => {
+  const origin = new URL(baseURL!).origin;
+  const otherLoopbackOrigin = origin.replace('127.0.0.1', 'localhost');
   const crossOrigin = await request.post('/api/workflows', {
     headers: { Origin: 'https://example.invalid', 'Idempotency-Key': '1234567890123456' },
     data: { text: 'Find orders with pending payments.' },
   });
   expect(crossOrigin.status()).toBe(403);
+  const otherLoopback = await request.post('/api/workflows', {
+    headers: { Origin: otherLoopbackOrigin, 'Idempotency-Key': '1234567890123456' },
+    data: { text: 'Find orders with pending payments.' },
+  });
+  expect(otherLoopback.status()).toBe(403);
   const invalid = await request.post('/api/workflows', {
-    headers: { Origin: 'http://localhost:3000', 'Idempotency-Key': '1234567890123456' },
+    headers: { Origin: origin, 'Idempotency-Key': '1234567890123456' },
     data: { text: 'Find orders with pending payments.', workspace: 'forged' },
   });
   expect(invalid.status()).toBe(400);
@@ -65,11 +149,12 @@ test('rejects cross-origin and invalid API requests before execution', async ({ 
   expect(invalid.headers()['x-correlation-id']).toBeTruthy();
 });
 
-test('does not expose an unauthenticated import operation before upload is implemented', async ({
-  request,
-}) => {
-  const response = await request.post('/api/imports/preview', { data: { workspaceId: 'forged' } });
-  expect(response.status()).toBe(404);
+test('rejects untrusted import requests before authentication', async ({ request }) => {
+  const response = await request.post('/api/imports/preview', {
+    headers: { Origin: 'https://example.invalid', 'Content-Type': 'text/csv' },
+    data: 'order_id\nforged',
+  });
+  expect(response.status()).toBe(403);
 });
 
 test('renders and reloads an execution using synthetic API responses', async ({ page }) => {
@@ -107,11 +192,24 @@ test('renders and reloads an execution using synthetic API responses', async ({ 
       verification: 'verified',
     },
   };
-  await page.route('**/api/workflows', (route) => route.fulfill({ json: detail }));
+  await page.route('**/api/executions?*', (route) =>
+    route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  let submissions = 0;
+  await page.route('**/api/workflows', (route) => {
+    submissions++;
+    expect(route.request().postDataJSON()).toEqual({ text: 'Find orders with pending payments.' });
+    return route.fulfill({ json: detail });
+  });
   await page.route(`**/api/executions/${id}`, (route) => route.fulfill({ json: detail }));
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'No activity yet' })).toBeVisible();
   await page.getByRole('button', { name: 'Find orders with pending payments.' }).click();
+  await expect(page.getByLabel('Your business objective')).toHaveValue(
+    'Find orders with pending payments.',
+  );
   await page.getByRole('button', { name: 'Get started' }).click();
+  await expect.poll(() => submissions).toBe(1);
   await expect(page).toHaveURL(new RegExp(`/executions/${id}$`));
   await expect(page.getByText('synthetic-1')).toBeVisible();
   await expect(page.getByText('Synthetic Customer')).toBeVisible();

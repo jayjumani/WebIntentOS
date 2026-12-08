@@ -25,6 +25,8 @@ test-results/
 /supabase/.branches/
 /supabase/.temp/
 /supabase/seed/*.csv
+/local-supabase/supabase/migrations/
+/local-supabase/supabase/.temp/
 
 # System and logs
 .DS_Store
@@ -33,3 +35,4 @@ npm-debug.log*
 __pycache__/
 *.pyc
 /reports/
+local-supabase/supabase/.branches/

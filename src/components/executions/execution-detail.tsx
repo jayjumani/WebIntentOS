@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { ExecutionDetail } from '@/lib/workflows/contracts';
+import type { CommerceDetail } from '@/lib/commerce-workflows/contracts';
+import { CommerceExecutionDetail } from './commerce-detail';
 
 type Result = NonNullable<ExecutionDetail['result']>;
 
@@ -14,6 +16,7 @@ function inclusiveEnd(endExclusive: string) {
 
 export function ExecutionDetailView({ id }: { id: string }) {
   const [detail, setDetail] = useState<ExecutionDetail | null>(null);
+  const [commerce, setCommerce] = useState<CommerceDetail | null>(null);
   const [pages, setPages] = useState<Result[]>([]);
   const [page, setPage] = useState(0);
   const [filter, setFilter] = useState('');
@@ -25,16 +28,24 @@ export function ExecutionDetailView({ id }: { id: string }) {
       const body = await response.json();
       if (!response.ok) {
         setDetail(null);
+        setCommerce(null);
         setPages([]);
         setError(body.error?.message ?? 'Unable to load this execution.');
         return;
       }
+      if (body.kind === 'commerce') {
+        setCommerce(body as CommerceDetail);
+        setDetail(null);
+        return;
+      }
+      setCommerce(null);
       const value = body as ExecutionDetail;
       setDetail(value);
       setPages(value.result ? [value.result] : []);
       setPage(0);
     } catch {
       setDetail(null);
+      setCommerce(null);
       setPages([]);
       setError('Unable to load this execution. Check your connection and try again.');
     } finally {
@@ -77,6 +88,8 @@ export function ExecutionDetailView({ id }: { id: string }) {
       setLoading(false);
     }
   }
+
+  if (commerce) return <CommerceExecutionDetail detail={commerce} />;
 
   const result = pages[page];
   const rows =

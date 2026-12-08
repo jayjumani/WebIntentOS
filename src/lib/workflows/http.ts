@@ -24,8 +24,38 @@ export function failure(error: unknown, correlation: string) {
   );
 }
 
+export function sameOrigin(request: Request) {
+  const url = new URL(request.url);
+  const origin = request.headers.get('origin');
+  // NextRequest normalizes loopback hosts to localhost; retain the actual Host's origin.
+  const host = request.headers.get('host');
+  if (url.hostname === 'localhost' && host) {
+    try {
+      const actual = new URL(`${url.protocol}//${host}`);
+      const loopback =
+        actual.hostname === 'localhost' ||
+        actual.hostname === '[::1]' ||
+        /^127(?:\.\d{1,3}){3}$/.test(actual.hostname);
+      if (
+        !loopback ||
+        actual.port !== url.port ||
+        actual.username ||
+        actual.password ||
+        actual.pathname !== '/' ||
+        actual.search ||
+        actual.hash
+      )
+        return false;
+      return origin === actual.origin;
+    } catch {
+      return false;
+    }
+  }
+  return origin === url.origin;
+}
+
 export async function boundedJson(request: Request) {
-  if (request.headers.get('origin') !== new URL(request.url).origin)
+  if (!sameOrigin(request))
     throw new WorkflowError(403, 'FORBIDDEN', 'The request could not be verified.');
   if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))
     throw new WorkflowError(400, 'VALIDATION_ERROR', 'A JSON request is required.');

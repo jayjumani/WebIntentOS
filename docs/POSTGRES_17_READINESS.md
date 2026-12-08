@@ -2,11 +2,13 @@
 
 Status: **not ready for production deployment**. This assessment uses the owner's SQL Editor and dashboard observations and the earlier read-only inventory; this verification did not connect to the project. The owner reports PostgreSQL 17.12 (`server_version_num = 170012`), database `postgres`, a missing `supabase_migrations.schema_migrations` relation, and a main branch labeled PRODUCTION. Treat the project as production regardless of its original intended use.
 
-The original review below covers migrations 001–003. Migration 004 was added later and passed the owner's disposable PostgreSQL 16.15 suite, but has not been rehearsed on PostgreSQL 17.12 or Supabase. Its trigger on platform-owned `auth.users`, function ownership, grants, registration readiness, RLS, rollback and migration-ledger behavior require a separate platform review and rehearsal.
+**Update, 2026-12-04:** The owner reports that the full synthetic regression suite passed in a disposable PostgreSQL 17.12 cluster (`server_version_num = 170012`), with all eight migrations applied under a non-superuser migration role. The run included the PostgreSQL 17 `MAINTAIN` assertions, migration rollback, RLS, onboarding, commerce import, analytics, workflows, reconciliation, concurrent approvals and revocation races. See the [development log](../DEVELOPMENT_LOG.md) for the reported output. The sandbox itself could not initialize PostgreSQL shared memory. This is local PostgreSQL evidence, not a Supabase rehearsal.
+
+The original review below covers migrations 001–003; migrations 004–007 have since been added. Migration 004's trigger on platform-owned `auth.users`, function ownership, grants, registration readiness, RLS, rollback and migration-ledger behavior still require a separate platform review and rehearsal.
 
 Migration 004's provisioning and readiness functions are `SECURITY DEFINER` with empty `search_path`; the provisioning function is revoked from `PUBLIC`, `anon`, `authenticated` and `service_role`, while readiness is granted only to `service_role` among those roles. Their owner is the migration role, which must remain trusted and able to write the workspace, membership, owner and permission tables. Creating the trigger requires sufficient privilege on platform-owned `auth.users`; the local fixture explicitly grants `TRIGGER` and gives its synthetic migration owner `BYPASSRLS`, neither of which establishes hosted privileges. The Auth trigger creates its records inside the Auth insert transaction. Dataset and import-history browser roles have SELECT subject to RLS and no direct writes; the broad Supabase `service_role` may bypass RLS and must remain server-only. Check actual ownership, inherited/default grants, role attributes, trigger execution, ACLs and RLS on an approved isolated project. Never add permanent grants merely to pass a test.
 
-The prior owner-reported PostgreSQL 16.15 suite predates the latest expanded anonymous and cross-workspace mutation denial checks and function ownership assertions. Those new checks require a separate local run. The absence of an import endpoint means database tests cannot establish future upload HTTP authorization.
+The earlier PostgreSQL 16.15 evidence and subsequent local PostgreSQL 17.12 regression are distinct from HTTP and platform verification; database tests do not establish real Supabase Auth or browser-to-database authorization.
 
 ## Migration review
 
@@ -30,15 +32,15 @@ The earlier catalog inventory found no expected application tables, `app_private
 
 ## Test evidence and missing coverage
 
-The owner previously ran the complete existing SQL migration suite on a disposable PostgreSQL **16.15** cluster and reported passes for ownership and ACLs, workspace RLS, workflow and shared-history visibility, recovery, audit failure, 90-day demo retention, the transaction guard and injected rollback. These results are useful regression evidence, **not PostgreSQL 17.12 evidence**. The new PostgreSQL 17-specific `MAINTAIN` assertion has not yet run against PostgreSQL 17.
+The owner previously ran the then-current SQL migration suite on a disposable PostgreSQL **16.15** cluster. That earlier run is separate from the later owner-reported PostgreSQL 17.12 suite, which included the `MAINTAIN` assertion.
 
-The subsequent harness review found that workflow slice and recovery tests used `\quit 1`, which does not signal failure to `psql` 16 or 17. The tests now use SQL exceptions. The owner reports that the complete updated disposable PostgreSQL 16.15 suite passed in normal Mac Terminal, including all seven forced-failure cases, transaction guard and injected rollback, new atomic signup, owner, RLS, duplicate and failure cases, and all four migrations under a non-superuser migration role. **Local PostgreSQL 16.15 regression suite: COMPLETED AND VERIFIED** based on the owner's report. This does not establish PostgreSQL 17.12 or hosted Supabase behavior. The owner also reports three successful local Supabase CLI 3.5.0 TLS tests covering a valid CA and hostname, invalid CA, invalid DNS name and invalid IP. See [the rehearsal plan](SUPABASE_MIGRATION_REHEARSAL.md) for the results and remaining harness blockers.
+The subsequent harness review found that workflow slice and recovery tests used `\quit 1`, which does not signal failure to `psql` 16 or 17. The tests now use SQL exceptions. The owner reports that the updated disposable PostgreSQL 16.15 suite passed, including all seven forced-failure cases, transaction guard and injected rollback, onboarding and four migrations under a non-superuser migration role. The owner later reported the expanded PostgreSQL 17.12 suite also passed. Neither run establishes hosted Supabase behavior. The owner also reports three successful local Supabase CLI 3.5.0 TLS tests covering a valid CA and hostname, invalid CA, invalid DNS name and invalid IP. See [the rehearsal plan](SUPABASE_MIGRATION_REHEARSAL.md) for the results and remaining harness blockers.
 
-No local PostgreSQL 17.12 binaries or cached 17.12 container were available, and Docker was not running. The local runner now rejects mismatched client/server binaries and validates `server_version_num` before running fixtures. With the available 16.15 tools it stopped before cluster initialization, as intended. Its isolated local command, once an exact-version binary installation is available, is:
+The owner subsequently installed PostgreSQL 17.12 through Postgres.app and ran the suite in normal Terminal. The local runner rejects mismatched client/server binaries and validates `server_version_num` before running fixtures. The reported command was:
 
 ```sh
 cd /Users/jay/Desktop/WEBINTENTOS
-python3 tests/db/run_local.py --pg-bin /path/to/postgresql-17.12/bin
+python3 tests/db/run_local.py --pg-bin /Applications/Postgres.app/Contents/Versions/17/bin --expected-version 17.12
 ```
 
 This creates a new socket-only local cluster and synthetic fixtures; it never targets the configured Supabase project. It exercises the SQL migration suite, not the separate importer test scripts. The local harness uses an Auth fixture and a synthetic non-superuser migration role and therefore does not prove Supabase-specific role, API, default-privilege or migration-runner behavior.
@@ -64,7 +66,7 @@ Obtain a versioned source-system schema/data contract or written confirmation fr
 
 ## Production gates
 
-- Exact PostgreSQL 17.12 migration suite and new privilege assertion: **not run**.
+- Exact PostgreSQL 17.12 synthetic migration suite and privilege assertion: **passed, owner-reported**; does not verify platform-specific behavior.
 - Same-version isolated Supabase rehearsal with the real tool, roles, defaults, RPCs, RLS and audit/recovery behavior: **not run**.
 - Production inventory and migration baseline reconciliation, named deployment identity and runner transaction/error semantics: **not complete**.
 - Verified backup/restore, per-file failure recovery, operational approvals and production deployment authorization: **not complete**.

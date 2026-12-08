@@ -51,7 +51,7 @@ export async function GET(request: Request) {
     const rawCursor = search.get('cursor');
     const cursor = rawCursor ? decodeHistoryCursor(context, scope, rawCursor) : null;
     const parsedResponse = z.object({ items: z.array(itemSchema).max(101) }).safeParse(
-      await callRpc(context, 'wi_history', {
+      await callRpc(context, 'wi_commerce_history', {
         scope,
         page_limit: limit + 1,
         before_time: cursor?.createdAt ?? null,

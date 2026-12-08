@@ -102,7 +102,7 @@ export function ExecutionList({ compact = false }: { compact?: boolean }) {
           {history.items.map((item) => (
             <Link
               className="execution-row"
-              href={`/executions/${item.workflowId}`}
+              href={`${item.actionLabel === 'Dataset analytics' ? '/generic-executions' : '/executions'}/${item.workflowId}`}
               key={item.workflowId}
             >
               <span>

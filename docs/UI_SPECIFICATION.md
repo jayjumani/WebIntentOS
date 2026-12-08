@@ -49,3 +49,5 @@ Use semantic landmarks, labels, keyboard access, visible focus, contrast, non-co
 ## Current implementation
 
 The overview submits the supported intent and loads permitted recent activity. History and execution details support reload recovery; results show clock mode, date range, import coverage when available, exact totals and a filter for the current page. Unsupported business navigation and analytics remain unavailable. Password sign-in and the complete authenticated path remain unverified against a real Supabase project; see [README](../README.md).
+
+Commerce analysis presents a plan before a separate **Approve and run analysis** action. Completed executions show the approved actions, result tables and bounded revenue comparisons, and are reachable from execution history after reload. Failed runs clearly state that no partial results were saved. An interrupted request directs the user to history before retrying. This behavior is implemented locally; genuine provider and hosted end-to-end verification are pending.

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { GenericDatasetManager } from '@/components/dataset/generic-dataset-manager';
 import {
   Boxes,
   CreditCard,
@@ -9,10 +10,12 @@ import {
   ShoppingBag,
   Sparkles,
   Truck,
+  UploadCloud,
   UsersRound,
 } from 'lucide-react';
 import { ExecutionList } from '@/components/executions/execution-list';
 import { IntentInput } from './intent-input';
+import { CommerceOnly, SelectedAnalytics } from './selected-analytics';
 
 const navigation = [
   { label: 'Overview', icon: LayoutDashboard, active: true },
@@ -65,6 +68,10 @@ function Sidebar() {
       </nav>
       <div className="nav-caption tools-caption">MANAGE</div>
       <nav aria-label="Management">
+        <Link className="nav-item" href="/dataset" aria-label="Import data">
+          <UploadCloud size={18} strokeWidth={1.8} aria-hidden="true" />
+          <span>Import data</span>
+        </Link>
         <Link className="nav-item" href="/executions" aria-label="Execution History">
           <FileClock size={18} strokeWidth={1.8} aria-hidden="true" />
           <span>Execution History</span>
@@ -79,6 +86,13 @@ function Sidebar() {
           <span>Settings</span>
         </button>
       </nav>
+      <div className="sidebar-footer">
+        <span className="workspace-mark">W</span>
+        <div>
+          <strong>My workspace</strong>
+          <small>Business analytics</small>
+        </div>
+      </div>
     </aside>
   );
 }
@@ -89,49 +103,76 @@ export function Dashboard() {
       <Sidebar />
       <div className="main-column">
         <header className="topbar">
-          <nav className="breadcrumb" aria-label="Breadcrumb">
-            <span>Workspace</span>
-            <span className="breadcrumb-separator" aria-hidden="true">
-              /
-            </span>
-            <strong aria-current="page">Overview</strong>
-          </nav>
+          <div className="workspace-label">
+            <span className="workspace-dot" aria-hidden="true" /> My workspace{' '}
+            <span className="workspace-caption"> / Overview</span>
+          </div>
           <Link className="account-link" href="/sign-in">
             Account
           </Link>
         </header>
         <main className="main-content" id="main-content">
           <div className="page-heading">
-            <h1>Welcome back</h1>
-            <p>Manage your business operations through natural language.</p>
+            <div>
+              <h1>Welcome back</h1>
+              <p>Your workspace at a glance.</p>
+            </div>
+            <Link className="dashboard-import-link" href="/dataset">
+              <UploadCloud size={17} aria-hidden="true" /> Import data
+            </Link>
           </div>
-          <section className="intent-card" aria-labelledby="intent-title">
-            <div className="intent-heading">
-              <div className="intent-logo" aria-hidden="true">
-                <Sparkles size={19} />
+          <SelectedAnalytics />
+          <div className="dashboard-lower">
+            <section className="activity-section" aria-labelledby="activity-title">
+              <div className="activity-heading">
+                <div>
+                  <span className="section-kicker">YOUR WORKSPACE</span>
+                  <h2 id="activity-title">Recent activity</h2>
+                  <p>Keep track of your latest requests and operations.</p>
+                </div>
+                <Link className="history-link" href="/executions">
+                  View execution history →
+                </Link>
               </div>
-              <div>
-                <h2 id="intent-title">What would you like to do?</h2>
-                <p>
-                  Describe your goal. WebIntentOS will interpret, validate and prepare the right
-                  actions.
-                </p>
+              <ExecutionList compact />
+            </section>
+            <section className="import-card">
+              <div className="import-card-icon">
+                <UploadCloud size={24} aria-hidden="true" />
               </div>
-            </div>
-            <IntentInput />
-          </section>
-          <section className="activity-section" aria-labelledby="activity-title">
-            <div className="activity-heading">
-              <div>
-                <h2 id="activity-title">Recent activity</h2>
-                <p>Keep track of your latest requests and operations.</p>
-              </div>
-              <Link className="history-link" href="/executions">
-                View execution history
+              <span className="section-kicker">YOUR DATA</span>
+              <h2>Bring your data together</h2>
+              <p>Upload a business dataset, or import order items for commerce analytics.</p>
+              <GenericDatasetManager compact />
+              <Link href="/dataset" className="import-card-link">
+                Open business data <span aria-hidden="true">→</span>
               </Link>
+              <small>CSV · up to 1 MiB and 10,000 rows</small>
+            </section>
+          </div>
+          <CommerceOnly>
+            <div className="legacy-workflow-label">
+              <span className="section-kicker">ORDERS &amp; PAYMENTS</span>
+              <p>
+                For datasets with payment records, use the existing pending-payment workflow below.
+              </p>
             </div>
-            <ExecutionList compact />
-          </section>
+            <section className="intent-card" aria-labelledby="intent-title">
+              <div className="intent-heading">
+                <div className="intent-logo" aria-hidden="true">
+                  <Sparkles size={19} />
+                </div>
+                <div>
+                  <h2 id="intent-title">What would you like to do?</h2>
+                  <p>
+                    Describe your goal. WebIntentOS will interpret, validate and prepare the right
+                    actions.
+                  </p>
+                </div>
+              </div>
+              <IntentInput />
+            </section>
+          </CommerceOnly>
         </main>
       </div>
     </div>
